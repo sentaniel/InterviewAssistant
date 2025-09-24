@@ -1,3 +1,4 @@
+using System.Reactive.Linq;
 using InterviewAssistant.Domain.Interfaces;
 using InterviewAssistant.Domain.ValueObjects;
 using Microsoft.CognitiveServices.Speech;

@@ -53,7 +53,7 @@ public record AIResponse
     public string Category { get; init; }
     public DateTime Timestamp { get; init; }
 
-    public AIResponse(string text, double confidence = 0.0, string[] keywords = null, string category = "")
+    public AIResponse(string text, double confidence = 0.0, string[]? keywords = null, string category = "")
     {
         Text = text ?? throw new ArgumentNullException(nameof(text));
         Confidence = Math.Clamp(confidence, 0.0, 1.0);
@@ -74,7 +74,7 @@ public record CodeSuggestion
     public double Confidence { get; init; }
     public string[] Tags { get; init; }
 
-    public CodeSuggestion(string code, string explanation, string language, double confidence = 0.0, string[] tags = null)
+    public CodeSuggestion(string code, string explanation, string language, double confidence = 0.0, string[]? tags = null)
     {
         Code = code ?? throw new ArgumentNullException(nameof(code));
         Explanation = explanation ?? "";

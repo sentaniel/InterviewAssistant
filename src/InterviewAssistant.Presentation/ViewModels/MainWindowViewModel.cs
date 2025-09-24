@@ -232,7 +232,7 @@ public partial class MainWindowViewModel : ObservableObject
             await StopRecordingAsync();
         }
 
-        Application.Exit();
+        Microsoft.UI.Xaml.Application.Current.Exit();
     }
 
     private void OnTranscriptionReceived(string transcription)

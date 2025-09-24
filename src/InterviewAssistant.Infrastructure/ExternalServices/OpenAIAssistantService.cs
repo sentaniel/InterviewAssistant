@@ -6,6 +6,7 @@ using Azure.AI.OpenAI;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using System.Text.Json;
+using OpenAI.Chat;
 
 namespace InterviewAssistant.Infrastructure.ExternalServices;
 
@@ -16,7 +17,7 @@ public class OpenAIAssistantService : IAIAssistantService
 {
     private readonly ILogger<OpenAIAssistantService> _logger;
     private readonly IConfiguration _configuration;
-    private readonly OpenAIClient _openAIClient;
+    private readonly AzureOpenAIClient _openAIClient;
 
     public OpenAIAssistantService(
         ILogger<OpenAIAssistantService> logger,
@@ -31,7 +32,7 @@ public class OpenAIAssistantService : IAIAssistantService
             throw new InvalidOperationException("OpenAI API ключ не настроен. Проверьте конфигурацию.");
         }
 
-        _openAIClient = new OpenAIClient(apiKey);
+        _openAIClient = new AzureOpenAIClient(new Uri("https://api.openai.com/"), new System.ClientModel.ApiKeyCredential(apiKey));
     }
 
     public async Task<AIResponse> GetInterviewHelpAsync(string question, InterviewSession context)
@@ -41,31 +42,32 @@ public class OpenAIAssistantService : IAIAssistantService
             _logger.LogInformation("Запрос помощи ИИ для вопроса: {Question}", question.Substring(0, Math.Min(50, question.Length)));
 
             var prompt = BuildInterviewPrompt(question, context);
-            var chatOptions = new ChatCompletionsOptions
+            var messages = new List<ChatMessage>
             {
-                DeploymentName = _configuration["OpenAI:Model"] ?? "gpt-4",
-                Messages =
-                {
-                    new ChatRequestSystemMessage(@"
-                        Ты опытный технический специалист и ментор, который помогает разработчикам во время собеседований.
-                        Твоя задача - предоставить краткий, точный и полезный ответ на технический вопрос.
-                        
-                        Правила:
-                        1. Ответ должен быть кратким (максимум 2-3 предложения)
-                        2. Используй простую терминологию
-                        3. Сфокусируйся на ключевых концепциях
-                        4. Если нужен код, дай минимальный пример
-                        5. Отвечай на русском языке
-                        6. Будь уверен и точен
-                    "),
-                    new ChatRequestUserMessage(prompt)
-                },
-                MaxTokens = 500,
+                new SystemChatMessage(@"
+                    Ты опытный технический специалист и ментор, который помогает разработчикам во время собеседований.
+                    Твоя задача - предоставить краткий, точный и полезный ответ на технический вопрос.
+
+                    Правила:
+                    1. Ответ должен быть кратким (максимум 2-3 предложения)
+                    2. Используй простую терминологию
+                    3. Сфокусируйся на ключевых концепциях
+                    4. Если нужен код, дай минимальный пример
+                    5. Отвечай на русском языке
+                    6. Будь уверен и точен
+                "),
+                new UserChatMessage(prompt)
+            };
+
+            var chatOptions = new ChatCompletionOptions
+            {
+                MaxOutputTokenCount = 500,
                 Temperature = 0.7f
             };
 
-            var response = await _openAIClient.GetChatCompletionsAsync(chatOptions);
-            var aiResponseText = response.Value.Choices.First().Message.Content;
+            var chatClient = _openAIClient.GetChatClient(_configuration["OpenAI:Model"] ?? "gpt-4");
+            var response = await chatClient.CompleteChatAsync(messages, chatOptions);
+            var aiResponseText = response.Value.Content[0].Text;
 
             var confidence = CalculateConfidence(question, aiResponseText);
             var keywords = ExtractKeywords(aiResponseText);
@@ -96,30 +98,31 @@ public class OpenAIAssistantService : IAIAssistantService
             _logger.LogInformation("Анализ кода для live coding");
 
             var prompt = BuildCodeAnalysisPrompt(code, screenshot);
-            var chatOptions = new ChatCompletionsOptions
+            var messages = new List<ChatMessage>
             {
-                DeploymentName = _configuration["OpenAI:Model"] ?? "gpt-4",
-                Messages =
-                {
-                    new ChatRequestSystemMessage(@"
-                        Ты эксперт по программированию, который помогает с live coding задачами.
-                        
-                        Твоя задача:
-                        1. Проанализировать код и найти ошибки или улучшения
-                        2. Предложить оптимизацию или исправления
-                        3. Дать краткое объяснение
-                        4. Отвечай на русском языке
-                        
-                        Формат ответа должен быть кратким и практичным.
-                    "),
-                    new ChatRequestUserMessage(prompt)
-                },
-                MaxTokens = 800,
+                new SystemChatMessage(@"
+                    Ты эксперт по программированию, который помогает с live coding задачами.
+
+                    Твоя задача:
+                    1. Проанализировать код и найти ошибки или улучшения
+                    2. Предложить оптимизацию или исправления
+                    3. Дать краткое объяснение
+                    4. Отвечай на русском языке
+
+                    Формат ответа должен быть кратким и практичным.
+                "),
+                new UserChatMessage(prompt)
+            };
+
+            var chatOptions = new ChatCompletionOptions
+            {
+                MaxOutputTokenCount = 800,
                 Temperature = 0.3f
             };
 
-            var response = await _openAIClient.GetChatCompletionsAsync(chatOptions);
-            var content = response.Value.Choices.First().Message.Content;
+            var chatClient = _openAIClient.GetChatClient(_configuration["OpenAI:Model"] ?? "gpt-4");
+            var response = await chatClient.CompleteChatAsync(messages, chatOptions);
+            var content = response.Value.Content[0].Text;
 
             // Парсим ответ, чтобы выделить код и объяснение
             var (suggestedCode, explanation) = ParseCodeSuggestion(content);
@@ -163,20 +166,21 @@ public class OpenAIAssistantService : IAIAssistantService
                 Ответ должен быть кратким, структурированным и на русском языке.
             ";
 
-            var chatOptions = new ChatCompletionsOptions
+            var messages = new List<ChatMessage>
             {
-                DeploymentName = _configuration["OpenAI:Model"] ?? "gpt-4",
-                Messages =
-                {
-                    new ChatRequestSystemMessage("Ты эксперт по техническим собеседованиям и знаешь, какие вопросы задают по разным технологиям."),
-                    new ChatRequestUserMessage(prompt)
-                },
-                MaxTokens = 600,
+                new SystemChatMessage("Ты эксперт по техническим собеседованиям и знаешь, какие вопросы задают по разным технологиям."),
+                new UserChatMessage(prompt)
+            };
+
+            var chatOptions = new ChatCompletionOptions
+            {
+                MaxOutputTokenCount = 600,
                 Temperature = 0.5f
             };
 
-            var response = await _openAIClient.GetChatCompletionsAsync(chatOptions);
-            var aiResponseText = response.Value.Choices.First().Message.Content;
+            var chatClient = _openAIClient.GetChatClient(_configuration["OpenAI:Model"] ?? "gpt-4");
+            var response = await chatClient.CompleteChatAsync(messages, chatOptions);
+            var aiResponseText = response.Value.Content[0].Text;
 
             return new AIResponse(
                 aiResponseText,

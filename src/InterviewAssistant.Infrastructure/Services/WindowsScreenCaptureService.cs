@@ -28,6 +28,12 @@ public class WindowsScreenCaptureService : IScreenCaptureService, IDisposable
     [DllImport("user32.dll")]
     private static extern bool GetWindowRect(IntPtr hwnd, ref Rectangle rectangle);
 
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetrics(int nIndex);
+
+    private const int SM_CXSCREEN = 0;
+    private const int SM_CYSCREEN = 1;
+
     public WindowsScreenCaptureService(ILogger<WindowsScreenCaptureService> logger)
     {
         _logger = logger;
@@ -46,8 +52,8 @@ public class WindowsScreenCaptureService : IScreenCaptureService, IDisposable
         {
             _logger.LogDebug("Захват экрана");
 
-            var bounds = region ?? Screen.PrimaryScreen.Bounds;
-            
+            var bounds = region ?? new Rectangle(0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+
             using var bitmap = new Bitmap(bounds.Width, bounds.Height, PixelFormat.Format32bppArgb);
             using var graphics = Graphics.FromImage(bitmap);
             

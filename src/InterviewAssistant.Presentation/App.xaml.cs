@@ -12,13 +12,14 @@ using InterviewAssistant.Presentation.ViewModels;
 using InterviewAssistant.Presentation.Views;
 using Serilog;
 using System.Reflection;
+using Microsoft.UI.Xaml.Controls;
 
 namespace InterviewAssistant.Presentation;
 
 /// <summary>
 /// Основной класс приложения с конфигурацией DI
 /// </summary>
-public partial class App : Application
+public partial class App : Microsoft.UI.Xaml.Application
 {
     private static IHost? _host;
 
@@ -66,13 +67,11 @@ public partial class App : Application
             .UseSerilog((context, services, loggerConfiguration) =>
             {
                 loggerConfiguration
-                    .ReadFrom.Configuration(context.Configuration)
-                    .ReadFrom.Services(services)
+                    .MinimumLevel.Information()
                     .Enrich.FromLogContext()
-                    .WriteTo.File("Logs/interview-assistant-.log", 
+                    .WriteTo.File("Logs/interview-assistant-.log",
                         rollingInterval: RollingInterval.Day,
-                        retainedFileCountLimit: 7)
-                    .WriteTo.Debug();
+                        retainedFileCountLimit: 7);
             })
             .ConfigureServices((context, services) =>
             {
@@ -107,10 +106,6 @@ public partial class App : Application
                 services.AddHttpClient();
             });
 
-    protected override async void OnActivated(IActivatedEventArgs args)
-    {
-        base.OnActivated(args);
-    }
 
     private async void Application_UnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)
     {
