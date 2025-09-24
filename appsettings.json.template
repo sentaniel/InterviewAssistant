@@ -1,0 +1,60 @@
+{
+  "Serilog": {
+    "MinimumLevel": {
+      "Default": "Information",
+      "Override": {
+        "Microsoft": "Warning",
+        "Microsoft.Hosting.Lifetime": "Information",
+        "System": "Warning"
+      }
+    }
+  },
+  "Azure": {
+    "Speech": {
+      "SubscriptionKey": "YOUR_AZURE_SPEECH_SUBSCRIPTION_KEY_HERE",
+      "Region": "YOUR_AZURE_REGION_HERE"
+    }
+  },
+  "OpenAI": {
+    "ApiKey": "YOUR_OPENAI_API_KEY_HERE",
+    "Model": "gpt-4",
+    "MaxTokens": 1000,
+    "Temperature": 0.7
+  },
+  "Application": {
+    "Name": "Interview Assistant",
+    "Version": "1.0.0",
+    "DefaultLanguage": "ru-RU",
+    "AutoSave": true,
+    "MaxSessionHistory": 50,
+    "AudioSettings": {
+      "DefaultSampleRate": 44100,
+      "DefaultChannels": 2,
+      "BufferSize": 4096,
+      "NoiseReduction": true
+    },
+    "ScreenCaptureSettings": {
+      "DefaultInterval": "00:00:05",
+      "ImageFormat": "PNG",
+      "Quality": 90,
+      "AutoCapture": false
+    },
+    "AISettings": {
+      "ResponseTimeout": "00:00:30",
+      "MaxRetries": 3,
+      "IncludeContext": true,
+      "EnableRealTimeProcessing": true
+    }
+  },
+  "Security": {
+    "EncryptLocalData": true,
+    "AutoClearTemporaryFiles": true,
+    "SessionTimeout": "02:00:00"
+  },
+  "UI": {
+    "Theme": "System",
+    "AccentColor": "Blue",
+    "ShowNotifications": true,
+    "MinimizeToTray": false
+  }
+}
